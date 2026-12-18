@@ -1,14 +1,54 @@
+"""Runtime configuration, read once from environment variables (and an optional .env file)."""
+
 from __future__ import annotations
 
+import logging
 import os
+import secrets
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DATASET_DIR = Path(os.getenv("DATASET_DIR", str(PROJECT_ROOT / "sample_data")))
-DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{PROJECT_ROOT / 'data' / 'local.db'}")
-JWT_SECRET = os.getenv("JWT_SECRET", "change-me-before-production")
+try:  # python-dotenv is optional: plain environment variables always work.
+    from dotenv import load_dotenv
+except ImportError:  # pragma: no cover
+    load_dotenv = None
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+if load_dotenv is not None:
+    load_dotenv(BACKEND_DIR / ".env")
+
+logger = logging.getLogger("access_control")
+
+_TRUE = {"1", "true", "yes", "on"}
+# Placeholder values shipped in examples must never be used as a real signing key.
+_PLACEHOLDER_SECRETS = {"", "replace-with-a-long-random-secret", "change-me-before-production"}
+
+
+def _csv(value: str) -> list[str]:
+    return [item.strip() for item in value.split(",") if item.strip()]
+
+
+DATASET_DIR = Path(os.getenv("DATASET_DIR") or BACKEND_DIR / "sample_data")
+DATA_DIR = BACKEND_DIR / "data"
+DATABASE_URL = os.getenv("DATABASE_URL") or f"sqlite:///{DATA_DIR / 'local.db'}"
+
 JWT_ALGORITHM = "HS256"
-CORS_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
+TOKEN_TTL_MINUTES = int(os.getenv("TOKEN_TTL_MINUTES", "120"))
+JWT_SECRET = os.getenv("JWT_SECRET", "").strip()
+if JWT_SECRET in _PLACEHOLDER_SECRETS:
+    JWT_SECRET = secrets.token_urlsafe(48)
+    logger.warning(
+        "JWT_SECRET is not set: using a random per-process key. Tokens stop working after a restart; "
+        "set JWT_SECRET to a long random value outside local development."
+    )
+
+CORS_ORIGINS = _csv(os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"))
+# The demo login issues a token for any listed user without a password. Turn it off outside demos.
+DEMO_LOGIN_ENABLED = os.getenv("DEMO_LOGIN_ENABLED", "true").strip().lower() in _TRUE
+
+MAX_QUESTION_LENGTH = 2000
+CANDIDATE_LIMIT = 6
+ANSWER_SOURCE_LIMIT = 2
+AUDIT_LIMIT_MAX = 100
 
 if DATABASE_URL.startswith("sqlite"):
-    (PROJECT_ROOT / "data").mkdir(exist_ok=True)
+    DATA_DIR.mkdir(exist_ok=True)

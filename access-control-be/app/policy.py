@@ -2,6 +2,10 @@ from .schemas import User
 
 
 def decide(user: User, document: dict) -> tuple[bool, str]:
+    """Decide whether ``user`` may read ``document``. Returns (allowed, reason code).
+
+    Order matters: tenant isolation first, then tenant admin, then classification rules.
+    """
     if document["tenant_id"] != user.tenant_id:
         return False, "TENANT_MISMATCH"
     if "tenant_admin" in user.roles:

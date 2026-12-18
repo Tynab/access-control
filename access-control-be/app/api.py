@@ -1,41 +1,47 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from .auth import authenticated_user, encode_token
+from . import config
+from .auth import authenticated_user, bearer_token, current_user, encode_token
 from .catalog import DOCUMENTS, USERS
-from .config import DATABASE_URL
+from .database import engine
 from .repositories import document_count, latest_audits, save_audit
-from .schemas import AskRequest, AuditEvent, LoginRequest, User
+from .schemas import AskRequest, AskResponse, AuditEvent, HealthResponse, LoginRequest, LoginResponse, User
 from .services import secure_retrieval
 
 router = APIRouter()
 
 
-@router.get("/health")
+def _require_demo_login() -> None:
+    if not config.DEMO_LOGIN_ENABLED:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Demo login đang tắt")
+
+
+@router.get("/health", response_model=HealthResponse)
 def health():
-    return {"status": "ok", "documents": document_count(), "users": len(USERS), "database": DATABASE_URL.split(":")[0]}
+    return HealthResponse(status="ok", documents=document_count(), users=len(USERS), database=engine.dialect.name)
 
 
-@router.get("/users", response_model=list[User])
+@router.get("/users", response_model=list[User], dependencies=[Depends(_require_demo_login)])
 def users():
     return list(USERS.values())
 
 
-@router.post("/auth/demo-login")
+@router.post("/auth/demo-login", response_model=LoginResponse, dependencies=[Depends(_require_demo_login)])
 def login(request: LoginRequest):
     user = USERS.get(request.user_id)
     if not user:
-        raise HTTPException(404, "Không tìm thấy demo user")
-    return {"token": encode_token(user), "user": user}
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy demo user")
+    return LoginResponse(token=encode_token(user), expires_in=config.TOKEN_TTL_MINUTES * 60, user=user)
 
 
-@router.post("/ask")
-def ask(request: AskRequest):
-    user = authenticated_user(request.token)
+@router.post("/ask", response_model=AskResponse)
+def ask(request: AskRequest, token: str | None = Depends(bearer_token)):
+    user = authenticated_user(token or request.token)
     answer, sources, candidates, event = secure_retrieval(user, request.question, DOCUMENTS)
     save_audit(event)
-    return {"user": user, "answer": answer, "sources": sources, "candidates": candidates, "audit_event": event}
+    return AskResponse(user=user, answer=answer, sources=sources, candidates=candidates, audit_event=event)
 
 
 @router.get("/audit", response_model=list[AuditEvent])
-def audit():
-    return latest_audits()
+def audit(user: User = Depends(current_user), limit: int = Query(30, ge=1, le=config.AUDIT_LIMIT_MAX)):
+    return latest_audits(user, limit)
