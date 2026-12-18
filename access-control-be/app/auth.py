@@ -4,7 +4,7 @@ import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from .catalog import USERS
+from .catalog import current
 from .config import JWT_ALGORITHM, JWT_SECRET, TOKEN_TTL_MINUTES
 from .schemas import User
 
@@ -23,7 +23,7 @@ def authenticated_user(token: str | None) -> User:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Thiếu token", headers={"WWW-Authenticate": "Bearer"})
     try:
         payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM], options={"require": ["exp", "sub"]})
-        user = USERS[payload["sub"]]
+        user = current().users[payload["sub"]]
     except (jwt.PyJWTError, KeyError) as error:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, _INVALID, headers={"WWW-Authenticate": "Bearer"}) from error
     # A token minted for one tenant must not be replayed after the user moves to another one.

@@ -2,8 +2,11 @@ import json
 
 import pytest
 
-from app.catalog import DOCUMENTS, USERS, DatasetError, load_chunks, load_documents
+from app.catalog import DatasetError, current, load_chunks, load_documents
 from app.services import secure_retrieval
+
+USERS = current().users
+DOCUMENTS = current().documents
 
 
 def _write(path, rows):
@@ -12,7 +15,7 @@ def _write(path, rows):
 
 def test_no_chunks_file_means_markdown_only(tmp_path):
     assert load_chunks(tmp_path / "missing.jsonl") == {}
-    assert not any("pages" in document for document in DOCUMENTS)
+    assert not any(document["pages"] for document in DOCUMENTS)
 
 
 def test_chunks_replace_markdown_text_and_keep_manifest_metadata(tmp_path):
@@ -26,11 +29,11 @@ def test_chunks_replace_markdown_text_and_keep_manifest_metadata(tmp_path):
     ])
     documents = load_documents(chunks)
     plan = next(item for item in documents if item["document_id"] == "nova_finance_bonus_plan")
-    assert [page["page"] for page in plan["pages"]] == [1, 2]
+    assert plan["pages"] and [page["page"] for page in plan["passages"]] == [1, 2]
     assert plan["classification"] == "confidential"
     assert "unknown_doc" not in {item["document_id"] for item in documents}
     handbook = next(item for item in documents if item["document_id"] == "nova_company_handbook")
-    assert "pages" not in handbook and "Nova" in handbook["text"]
+    assert not handbook["pages"] and "Nova" in handbook["text"]
 
 
 def test_answer_cites_best_page(tmp_path):

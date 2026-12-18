@@ -1,0 +1,14 @@
+line-length = 140
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+ignore = [
+  "S101",  # assert is how pytest checks things
+  "S105",  # test passwords and the "bearer" token type are not secrets
+  "S106",
+  "B008",  # FastAPI's Depends() in default arguments is the intended style
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["S"]
