@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, BadgeCheck, Building2, Database, FileSearch, LockKeyhole, ShieldAlert, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 
-import { api, ApiError, type AskResult, type Candidate, type User } from "../lib/api";
+import { api, ApiError, type AskResult, type AuthOptions, type Candidate, type User } from "../lib/api";
 
 const MAX_QUESTION_LENGTH = 2000;
 const BACKEND_DOWN = "Không kết nối được backend. Hãy chạy API tại cổng 8000.";
@@ -11,6 +11,7 @@ const DATABASE_LABELS: Record<string, string> = { postgresql: "PostgreSQL", sqli
 
 function messageFor(error: unknown, fallback: string): string {
   if (error instanceof ApiError && error.status === 0) return BACKEND_DOWN;
+  if (error instanceof ApiError && error.status === 429) return "Bạn gửi quá nhiều yêu cầu. Hãy thử lại sau ít phút.";
   if (error instanceof ApiError && error.message) return `${fallback} (${error.message})`;
   return fallback;
 }
@@ -25,11 +26,22 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState("");
-  const [database, setDatabase] = useState("PostgreSQL");
+  const [database, setDatabase] = useState("");
+  const [options, setOptions] = useState<AuthOptions>({ demo_login: true, password_login: false });
+  const [usePassword, setUsePassword] = useState(false);
+  const [loginId, setLoginId] = useState("");
+  const [password, setPassword] = useState("");
 
   useEffect(() => {
-    api.users()
-      .then(data => { setUsers(data); setSelected(data[0]?.user_id ?? ""); })
+    api.authOptions()
+      .then(found => {
+        setOptions(found);
+        if (!found.demo_login) {
+          setUsePassword(true);
+          return;
+        }
+        return api.users().then(data => { setUsers(data); setSelected(data[0]?.user_id ?? ""); });
+      })
       .catch(err => setError(messageFor(err, "Không tải được danh sách demo user.")));
     api.health()
       .then(health => setDatabase(DATABASE_LABELS[health.database] ?? health.database))
@@ -38,21 +50,24 @@ export default function Home() {
 
   const counts = useMemo(() => ({
     allowed: result?.candidates.filter(c => c.decision === "allowed").length ?? 0,
-    // denied_count also covers blocked documents the backend hides from this user.
+    // When blocked documents are hidden from this user, denied_count is how many they cannot read.
     denied: result?.denied_count ?? result?.candidates.filter(c => c.decision === "denied").length ?? 0,
   }), [result]);
 
   async function signIn() {
-    if (!selected) return setError("Chưa có demo user để đăng nhập.");
+    if (usePassword && (!loginId.trim() || !password)) return setError("Hãy nhập tài khoản và mật khẩu.");
+    if (!usePassword && !selected) return setError("Chưa có demo user để đăng nhập.");
     setError("");
     setSigningIn(true);
     try {
-      const data = await api.login(selected);
+      const data = usePassword ? await api.passwordLogin(loginId.trim(), password) : await api.login(selected);
+      setPassword("");
       setToken(data.token);
       setActive(data.user);
       setResult(null);
     } catch (err) {
-      setError(messageFor(err, "Không thể đăng nhập demo user."));
+      if (err instanceof ApiError && err.status === 401) setError("Sai tài khoản hoặc mật khẩu.");
+      else setError(messageFor(err, usePassword ? "Không thể đăng nhập." : "Không thể đăng nhập demo user."));
     } finally {
       setSigningIn(false);
     }
@@ -85,17 +100,29 @@ export default function Home() {
         <h1 className="text-3xl font-semibold tracking-tight text-white md:text-5xl">Access Control Lens</h1>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400">Quan sát quyền truy cập trước retrieval: chỉ context được phép mới được đưa vào mô hình.</p>
       </div>
-      <div className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-300"><Database size={15} className="text-teal-300"/> {database} audit enabled</div>
+      <div className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-300"><Database size={15} className="text-teal-300"/> {database ? `${database} audit enabled` : "Audit enabled"}</div>
     </header>
 
     <section className="grid gap-4 lg:grid-cols-[.9fr_1.1fr]">
       <div className="card">
         <div className="section-title"><UserRound className="text-teal-300" size={18}/><div><p>STEP 01</p><h2>Demo identity</h2></div></div>
-        <label className="field-label" htmlFor="demo-user">Người dùng</label>
-        <select id="demo-user" value={selected} onChange={e => setSelected(e.target.value)}>
-          {users.map(user => <option key={user.user_id} value={user.user_id}>{user.display_name} — {user.tenant_id}</option>)}
-        </select>
-        <button className="primary" disabled={signingIn || !selected} onClick={signIn}><BadgeCheck size={16}/> Sign in demo <ArrowRight size={16}/></button>
+        {usePassword ? <>
+          <label className="field-label" htmlFor="login-id">Tài khoản</label>
+          <input id="login-id" autoComplete="username" value={loginId} onChange={e => setLoginId(e.target.value)}/>
+          <label className="field-label" htmlFor="login-password">Mật khẩu</label>
+          <input id="login-password" type="password" autoComplete="current-password" value={password}
+            onChange={e => setPassword(e.target.value)} onKeyDown={e => { if (e.key === "Enter") void signIn(); }}/>
+          <button className="primary" disabled={signingIn} onClick={signIn}><BadgeCheck size={16}/> Sign in <ArrowRight size={16}/></button>
+        </> : <>
+          <label className="field-label" htmlFor="demo-user">Người dùng</label>
+          <select id="demo-user" value={selected} onChange={e => setSelected(e.target.value)}>
+            {users.map(user => <option key={user.user_id} value={user.user_id}>{user.display_name} — {user.tenant_id}</option>)}
+          </select>
+          <button className="primary" disabled={signingIn || !selected} onClick={signIn}><BadgeCheck size={16}/> Sign in demo <ArrowRight size={16}/></button>
+        </>}
+        {options.demo_login && options.password_login && <button className="example mt-3" onClick={() => { setUsePassword(!usePassword); setError(""); }}>
+          {usePassword ? "Dùng demo user" : "Đăng nhập bằng mật khẩu"}
+        </button>}
         {active && <div className="mt-4 rounded-xl border border-teal-400/20 bg-teal-400/10 p-4">
           <div className="flex items-center gap-3">
             <div className="grid h-9 w-9 place-items-center rounded-lg bg-teal-300 text-slate-950"><UserRound size={17}/></div>
@@ -134,7 +161,7 @@ export default function Home() {
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{result.candidates.map(candidate => <CandidateCard candidate={candidate} key={candidate.document_id}/>)}</div>
       </section>
       <section className="card mt-5">
-        <div className="section-title"><Database className="text-violet-300" size={18}/><div><p>{database.toUpperCase()} AUDIT EVENT</p><h2>Decision persisted</h2></div></div>
+        <div className="section-title"><Database className="text-violet-300" size={18}/><div><p>{database ? `${database.toUpperCase()} AUDIT EVENT` : "AUDIT EVENT"}</p><h2>Decision persisted</h2></div></div>
         <p className="mt-3 text-sm text-slate-300">{new Date(result.audit_event.timestamp).toLocaleString("vi-VN")} · Allowed: {result.audit_event.allowed_document_ids.join(", ") || "none"} · Denied: {result.audit_event.denied_document_ids.join(", ") || "none"}</p>
       </section>
     </>}

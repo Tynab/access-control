@@ -17,6 +17,16 @@ class LoginRequest(BaseModel):
     user_id: str = Field(min_length=1, max_length=120)
 
 
+class PasswordLoginRequest(BaseModel):
+    user_id: str = Field(min_length=1, max_length=120)
+    password: str = Field(min_length=1, max_length=1024)
+
+
+class AuthOptions(BaseModel):
+    demo_login: bool
+    password_login: bool
+
+
 class LoginResponse(BaseModel):
     token: str
     token_type: Literal["bearer"] = "bearer"
@@ -67,7 +77,9 @@ class AskResponse(BaseModel):
     answer: str
     sources: list[str]
     candidates: list[Candidate]
-    # Number of blocked documents, also when SHOW_DENIED_DOCUMENTS hides them from the list.
+    # Blocked documents listed for this question. When SHOW_DENIED_DOCUMENTS hides them, this is
+    # instead how many documents of the tenant the user may not read, which does not depend on the
+    # question (so it cannot be used to probe a document's content).
     denied_count: int
     audit_event: AuditEvent
 

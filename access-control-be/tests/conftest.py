@@ -11,13 +11,25 @@ os.environ["JWT_SECRET"] = "test-secret-" + "x" * 40
 os.environ.pop("DATASET_DIR", None)
 os.environ["DEMO_LOGIN_ENABLED"] = "true"
 os.environ["SHOW_DENIED_DOCUMENTS"] = "true"
+os.environ["AUDIT_STORE_QUESTIONS"] = "true"
+# Rate limits are tested on their own; the rest of the suite should never hit them.
+os.environ["ASK_RATE_LIMIT_PER_MINUTE"] = "0"
+os.environ["LOGIN_RATE_LIMIT_PER_MINUTE"] = "0"
 # Never pick up a local data/chunks.jsonl from a developer's ingest run.
 os.environ["CHUNKS_PATH"] = str(_TMP / "no-chunks.jsonl")
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+from app.api import limiter  # noqa: E402
 from app.main import app  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limits():
+    limiter.reset()
+    yield
+    limiter.reset()
 
 
 @pytest.fixture()

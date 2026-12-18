@@ -44,6 +44,11 @@ if JWT_SECRET in _PLACEHOLDER_SECRETS:
 CORS_ORIGINS = _csv(os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"))
 # The demo login issues a token for any listed user without a password. Turn it off outside demos.
 DEMO_LOGIN_ENABLED = os.getenv("DEMO_LOGIN_ENABLED", "true").strip().lower() in _TRUE
+if DEMO_LOGIN_ENABLED:
+    logger.warning(
+        "DEMO_LOGIN_ENABLED is on: anyone who can reach the API can sign in as any user without a "
+        "password. Set DEMO_LOGIN_ENABLED=false and give users a password_hash outside local demos."
+    )
 
 # When false, users who are not tenant_admin only see how many documents were blocked, not which.
 # The audit log always records the blocked document ids.
@@ -51,6 +56,28 @@ SHOW_DENIED_DOCUMENTS = os.getenv("SHOW_DENIED_DOCUMENTS", "true").strip().lower
 
 # Page chunks written by scripts/ingest_pdfs.py. Used instead of the .md text when the file exists.
 CHUNKS_PATH = Path(os.getenv("CHUNKS_PATH") or DATA_DIR / "chunks.jsonl")
+
+def _int(name: str, default: int) -> int:
+    value = os.getenv(name, "").strip()
+    try:
+        return int(value) if value else default
+    except ValueError:
+        logger.warning("%s=%r is not a whole number; using %d", name, value, default)
+        return default
+
+
+# Requests per minute; 0 turns the limit off. Counted in memory, per API process.
+ASK_RATE_LIMIT_PER_MINUTE = _int("ASK_RATE_LIMIT_PER_MINUTE", 30)
+LOGIN_RATE_LIMIT_PER_MINUTE = _int("LOGIN_RATE_LIMIT_PER_MINUTE", 10)
+
+# Audit rows older than this many days are deleted; 0 keeps them forever.
+AUDIT_RETENTION_DAYS = _int("AUDIT_RETENTION_DAYS", 90)
+# When false, the audit log stores a placeholder instead of the question text.
+AUDIT_STORE_QUESTIONS = os.getenv("AUDIT_STORE_QUESTIONS", "true").strip().lower() in _TRUE
+
+# How often (seconds) the API checks whether users.json, the manifest, the documents or the chunks
+# file changed on disk, and reloads them. 0 checks on every request.
+CATALOG_CHECK_SECONDS = _int("CATALOG_CHECK_SECONDS", 2)
 
 MAX_QUESTION_LENGTH = 2000
 CANDIDATE_LIMIT = 6

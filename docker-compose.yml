@@ -1,13 +1,16 @@
 # Local stack: PostgreSQL + API. Run the frontend separately with `npm run dev` (see README).
+# Both ports listen on 127.0.0.1 only, so other machines on the network cannot reach them.
+# The database password lives only in a .env file next to this one (see README),
+# as POSTGRES_PASSWORD for the database and PGPASSWORD for the API (libpq reads it).
 services:
   db:
     image: postgres:16-alpine
+    env_file: .env
     environment:
       POSTGRES_USER: rag
-      POSTGRES_PASSWORD: rag_local_only
       POSTGRES_DB: rag_security
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -18,14 +21,18 @@ services:
 
   api:
     build: ./access-control-be
+    env_file: .env
     environment:
-      DATABASE_URL: postgresql+psycopg://rag:rag_local_only@db:5432/rag_security
+      DATABASE_URL: postgresql+psycopg://rag@db:5432/rag_security
       JWT_SECRET: ${JWT_SECRET:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
       DEMO_LOGIN_ENABLED: ${DEMO_LOGIN_ENABLED:-true}
       SHOW_DENIED_DOCUMENTS: ${SHOW_DENIED_DOCUMENTS:-true}
+      ASK_RATE_LIMIT_PER_MINUTE: ${ASK_RATE_LIMIT_PER_MINUTE:-30}
+      LOGIN_RATE_LIMIT_PER_MINUTE: ${LOGIN_RATE_LIMIT_PER_MINUTE:-10}
+      AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-90}
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       db:
         condition: service_healthy

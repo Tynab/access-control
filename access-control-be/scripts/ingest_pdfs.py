@@ -2,8 +2,8 @@
 
 When data/chunks.jsonl exists (or CHUNKS_PATH points to a file), the API searches these pages
 instead of the .md files, cites the page number, and falls back to the .md file for any document
-without a PDF. Access-control metadata is always taken from the manifest. Restart the API after
-running this script.
+without a PDF. Access-control metadata is always taken from the manifest. A running API picks up
+the new file by itself within a few seconds.
 
 Usage (from access-control-be/):
     pip install -r requirements-dev.txt
