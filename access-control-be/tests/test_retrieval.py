@@ -63,6 +63,12 @@ def test_allowed_documents_are_not_crowded_out_by_denied_ones():
     assert answer != NO_SOURCE_ANSWER
 
 
+def test_hide_denied_keeps_audit_but_drops_candidates():
+    _, _, candidates, event = secure_retrieval(USERS["an.finance"], "Ngân sách thưởng Finance năm 2026", DOCUMENTS, hide_denied=True)
+    assert candidates and all(item.decision == "allowed" for item in candidates)
+    assert "nova_finance_bonus_plan" in event.denied_document_ids
+
+
 def test_no_match_gives_fallback_answer():
     answer, sources, candidates, event = secure_retrieval(USERS["an.finance"], "zzzz qqqq", DOCUMENTS)
     assert answer == NO_SOURCE_ANSWER and sources == [] and candidates == []

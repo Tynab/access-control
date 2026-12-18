@@ -37,11 +37,20 @@ def login(request: LoginRequest):
 @router.post("/ask", response_model=AskResponse)
 def ask(request: AskRequest, token: str | None = Depends(bearer_token)):
     user = authenticated_user(token or request.token)
-    answer, sources, candidates, event = secure_retrieval(user, request.question, DOCUMENTS)
+    hide_denied = not config.SHOW_DENIED_DOCUMENTS and "tenant_admin" not in user.roles
+    answer, sources, candidates, event = secure_retrieval(user, request.question, DOCUMENTS, hide_denied=hide_denied)
     save_audit(event)
-    return AskResponse(user=user, answer=answer, sources=sources, candidates=candidates, audit_event=event)
+    denied_count = len(event.denied_document_ids)
+    if hide_denied:
+        # The audit log keeps the blocked ids; this user only learns how many there were.
+        event = event.model_copy(update={"denied_document_ids": []})
+    return AskResponse(user=user, answer=answer, sources=sources, candidates=candidates,
+                       denied_count=denied_count, audit_event=event)
 
 
 @router.get("/audit", response_model=list[AuditEvent])
 def audit(user: User = Depends(current_user), limit: int = Query(30, ge=1, le=config.AUDIT_LIMIT_MAX)):
-    return latest_audits(user, limit)
+    events = latest_audits(user, limit)
+    if not config.SHOW_DENIED_DOCUMENTS and "tenant_admin" not in user.roles:
+        events = [event.model_copy(update={"denied_document_ids": []}) for event in events]
+    return events

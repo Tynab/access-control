@@ -49,6 +49,8 @@ class Candidate(BaseModel):
     classification: str
     department: str
     excerpt: str | None = None
+    # PDF page the excerpt comes from, when the document was ingested from a PDF.
+    page: int | None = None
 
 
 class AuditEvent(BaseModel):
@@ -65,6 +67,8 @@ class AskResponse(BaseModel):
     answer: str
     sources: list[str]
     candidates: list[Candidate]
+    # Number of blocked documents, also when SHOW_DENIED_DOCUMENTS hides them from the list.
+    denied_count: int
     audit_event: AuditEvent
 
 
