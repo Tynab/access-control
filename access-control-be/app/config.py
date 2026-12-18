@@ -45,6 +45,13 @@ CORS_ORIGINS = _csv(os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.
 # The demo login issues a token for any listed user without a password. Turn it off outside demos.
 DEMO_LOGIN_ENABLED = os.getenv("DEMO_LOGIN_ENABLED", "true").strip().lower() in _TRUE
 
+# When false, users who are not tenant_admin only see how many documents were blocked, not which.
+# The audit log always records the blocked document ids.
+SHOW_DENIED_DOCUMENTS = os.getenv("SHOW_DENIED_DOCUMENTS", "true").strip().lower() in _TRUE
+
+# Page chunks written by scripts/ingest_pdfs.py. Used instead of the .md text when the file exists.
+CHUNKS_PATH = Path(os.getenv("CHUNKS_PATH") or DATA_DIR / "chunks.jsonl")
+
 MAX_QUESTION_LENGTH = 2000
 CANDIDATE_LIMIT = 6
 ANSWER_SOURCE_LIMIT = 2

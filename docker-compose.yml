@@ -23,6 +23,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
       DEMO_LOGIN_ENABLED: ${DEMO_LOGIN_ENABLED:-true}
+      SHOW_DENIED_DOCUMENTS: ${SHOW_DENIED_DOCUMENTS:-true}
     ports:
       - "8000:8000"
     depends_on:

@@ -31,6 +31,8 @@ Quy tắc trong `app/policy.py`, xét theo thứ tự:
 
 Tài liệu của tenant khác bị loại **trước** khi xếp hạng, nên không bao giờ xuất hiện trong kết quả. Với tài liệu bị chặn trong cùng tenant, API chỉ trả tên và lý do, không trả điểm hay đoạn trích, để người dùng không dò được nội dung.
 
+Đặt `SHOW_DENIED_DOCUMENTS=false` để ẩn luôn tên tài liệu bị chặn: người thường chỉ thấy **số** tài liệu bị chặn (`denied_count`), còn `tenant_admin` vẫn thấy đủ. Audit log luôn ghi đủ danh sách bị chặn, nhưng chỉ `tenant_admin` đọc được danh sách đó khi công tắc này tắt.
+
 ## Chạy nhanh
 
 Cần Python 3.12 trở lên và Node.js 20.9 trở lên.
@@ -76,6 +78,8 @@ Sau đó chạy frontend như bước 2. Muốn chạy backend ngoài Docker mà
 | `TOKEN_TTL_MINUTES` | `120` | Thời hạn token |
 | `CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Origin được gọi API từ trình duyệt |
 | `DEMO_LOGIN_ENABLED` | `true` | Tắt `/users` và `/auth/demo-login` khi đặt `false` |
+| `SHOW_DENIED_DOCUMENTS` | `true` | Đặt `false` để người không phải `tenant_admin` chỉ thấy số tài liệu bị chặn |
+| `CHUNKS_PATH` | `access-control-be/data/chunks.jsonl` | File trang PDF do `scripts/ingest_pdfs.py` tạo. Có file thì API tìm theo trang |
 | `DATASET_DIR` | `access-control-be/sample_data` | Thư mục chứa dữ liệu |
 
 Tạo `JWT_SECRET`: `python -c "import secrets; print(secrets.token_urlsafe(48))"`
@@ -89,6 +93,8 @@ Tạo `JWT_SECRET`: `python -c "import secrets; print(secrets.token_urlsafe(48))
 | POST | `/auth/demo-login` | Không (chỉ khi bật demo login) | `{"user_id": "an.finance"}` → token |
 | POST | `/ask` | `Authorization: Bearer <token>` | `{"question": "..."}` → câu trả lời, tài liệu được phép/bị chặn, audit event |
 | GET | `/audit?limit=30` | `Authorization: Bearer <token>` | Audit log: `tenant_admin` xem cả tenant, người khác chỉ xem của mình |
+
+Phản hồi của `/ask` có `denied_count` (số tài liệu bị chặn) và, với tài liệu đọc từ PDF, `page` trên từng tài liệu được phép.
 
 `/ask` vẫn nhận `token` trong body để tương thích client cũ, nhưng nên dùng header.
 
@@ -111,7 +117,20 @@ Tạo `JWT_SECRET`: `python -c "import secrets; print(secrets.token_urlsafe(48))
 
 Dùng dữ liệu của riêng bạn: tạo thư mục cùng cấu trúc và đặt `DATASET_DIR`.
 
-`scripts/ingest_pdfs.py` tách PDF theo manifest thành `data/chunks.jsonl` (mỗi trang một dòng, giữ metadata quyền). API chưa đọc file này.
+### Dùng tài liệu PDF
+
+```bash
+cd access-control-be
+python scripts/ingest_pdfs.py --pdf-dir /duong/dan/toi/pdf   # file đặt tên <document_id>.pdf
+```
+
+Script tách mỗi trang PDF thành một dòng trong `data/chunks.jsonl`. Khởi động lại API, khi đó:
+
+- API tìm theo từng trang, lấy đoạn trích từ trang khớp nhất và hiện số trang trên thẻ tài liệu.
+- Tài liệu không có PDF vẫn dùng file `.md` như cũ, nên có thể chuyển dần từng tài liệu.
+- Quyền truy cập (tenant, phòng ban, mức mật, vai trò) **luôn lấy từ manifest**, không lấy từ file chunk, nên một file chunk cũ không thể mở rộng quyền của ai.
+
+Với Docker, gắn file vào container và đặt `CHUNKS_PATH`, ví dụ `-v ./data/chunks.jsonl:/app/data/chunks.jsonl:ro`.
 
 ## Kiểm thử
 
@@ -131,9 +150,9 @@ access-control-be/
     api.py           các endpoint
     auth.py          tạo và kiểm tra JWT
     policy.py        quy tắc allow/deny
-    retrieval.py     xếp hạng theo từ khoá
+    retrieval.py     xếp hạng theo từ khoá, theo trang khi có PDF
     services.py      ghép tenant filter, xếp hạng, policy, câu trả lời, audit
-    catalog.py       đọc users và manifest
+    catalog.py       đọc users, manifest và trang PDF
     repositories.py  database: catalog và audit log
   sample_data/       dữ liệu demo
   scripts/           công cụ phụ

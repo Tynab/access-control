@@ -76,3 +76,27 @@ def test_demo_login_can_be_disabled(client, monkeypatch):
     monkeypatch.setattr(config, "DEMO_LOGIN_ENABLED", False)
     assert client.get("/users").status_code == 404
     assert client.post("/auth/demo-login", json={"user_id": "an.finance"}).status_code == 404
+
+
+def test_denied_count_is_returned(client, login):
+    body = client.post("/ask", headers=login("an.finance"), json={"question": "Ngân sách thưởng Finance"}).json()
+    denied = [item for item in body["candidates"] if item["decision"] == "denied"]
+    assert body["denied_count"] == len(denied) > 0
+
+
+def test_hidden_denied_documents(client, login, monkeypatch):
+    monkeypatch.setattr(config, "SHOW_DENIED_DOCUMENTS", False)
+    headers = login("an.finance")
+    body = client.post("/ask", headers=headers, json={"question": "hidden-marker Ngân sách thưởng Finance"}).json()
+    assert body["denied_count"] > 0
+    assert all(item["decision"] == "allowed" for item in body["candidates"])
+    assert body["audit_event"]["denied_document_ids"] == []
+    assert "nova_finance_bonus_plan" not in str(body)
+
+    own = client.get("/audit", headers=headers).json()
+    assert all(event["denied_document_ids"] == [] for event in own)
+
+    # Tenant admins still see everything, including what was blocked for others.
+    admin_audit = client.get("/audit", headers=login("tuan.nova.admin")).json()
+    marked = next(event for event in admin_audit if event["question"].startswith("hidden-marker"))
+    assert "nova_finance_bonus_plan" in marked["denied_document_ids"]

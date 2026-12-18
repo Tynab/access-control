@@ -8,9 +8,10 @@ export type Candidate = {
   classification: string;
   department: string;
   excerpt?: string | null;
+  page?: number | null;
 };
 export type AuditEvent = { timestamp: string; allowed_document_ids: string[]; denied_document_ids: string[] };
-export type AskResult = { answer: string; sources: string[]; candidates: Candidate[]; audit_event: AuditEvent };
+export type AskResult = { answer: string; sources: string[]; candidates: Candidate[]; denied_count?: number; audit_event: AuditEvent };
 export type LoginResult = { token: string; user: User };
 export type Health = { status: string; documents: number; users: number; database: string };
 

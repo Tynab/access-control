@@ -38,7 +38,8 @@ export default function Home() {
 
   const counts = useMemo(() => ({
     allowed: result?.candidates.filter(c => c.decision === "allowed").length ?? 0,
-    denied: result?.candidates.filter(c => c.decision === "denied").length ?? 0,
+    // denied_count also covers blocked documents the backend hides from this user.
+    denied: result?.denied_count ?? result?.candidates.filter(c => c.decision === "denied").length ?? 0,
   }), [result]);
 
   async function signIn() {
@@ -147,7 +148,7 @@ function CandidateCard({ candidate }: { candidate: Candidate }) {
       {candidate.score !== null && <span className="text-xs text-slate-400">score {candidate.score}</span>}
     </div>
     <h3>{candidate.title}</h3>
-    <p>{candidate.classification} · {candidate.department}</p>
+    <p>{candidate.classification} · {candidate.department}{candidate.page ? ` · trang ${candidate.page}` : ""}</p>
     <code>{candidate.reason}</code>
     {candidate.excerpt && <p className="excerpt">{candidate.excerpt}</p>}
   </article>;

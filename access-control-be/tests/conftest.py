@@ -10,6 +10,9 @@ os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///
 os.environ["JWT_SECRET"] = "test-secret-" + "x" * 40
 os.environ.pop("DATASET_DIR", None)
 os.environ["DEMO_LOGIN_ENABLED"] = "true"
+os.environ["SHOW_DENIED_DOCUMENTS"] = "true"
+# Never pick up a local data/chunks.jsonl from a developer's ingest run.
+os.environ["CHUNKS_PATH"] = str(_TMP / "no-chunks.jsonl")
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

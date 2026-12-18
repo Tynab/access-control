@@ -1,7 +1,9 @@
 """Extract PDFs that match the document manifest into JSONL chunks (one line per page).
 
-The output keeps each document's access-control metadata so it can be indexed later.
-The API does not read this file yet: it answers from the text files listed in the manifest.
+When data/chunks.jsonl exists (or CHUNKS_PATH points to a file), the API searches these pages
+instead of the .md files, cites the page number, and falls back to the .md file for any document
+without a PDF. Access-control metadata is always taken from the manifest. Restart the API after
+running this script.
 
 Usage (from access-control-be/):
     pip install -r requirements-dev.txt
@@ -32,14 +34,17 @@ def main(argv: list[str] | None = None) -> int:
     import fitz  # PyMuPDF, imported here so --help works without it.
 
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
-    missing = [doc["document_id"] for doc in manifest if not (args.pdf_dir / f"{doc['document_id']}.pdf").is_file()]
+    found = [doc for doc in manifest if (args.pdf_dir / f"{doc['document_id']}.pdf").is_file()]
+    missing = [doc["document_id"] for doc in manifest if doc not in found]
+    if not found:
+        raise SystemExit(f"No <document_id>.pdf files from the manifest were found in {args.pdf_dir}")
     if missing:
-        raise SystemExit("Missing PDF files for: " + ", ".join(missing))
+        print("No PDF for (the API keeps using their .md text): " + ", ".join(missing))
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     pages = 0
     with args.out.open("w", encoding="utf-8") as stream:
-        for doc in manifest:
+        for doc in found:
             with fitz.open(args.pdf_dir / f"{doc['document_id']}.pdf") as pdf:
                 for page_number, page in enumerate(pdf, start=1):
                     text = page.get_text("text").strip()

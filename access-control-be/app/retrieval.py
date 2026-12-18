@@ -21,19 +21,39 @@ def score(question: str, text: str) -> float:
     return _score_terms(terms(question), text.lower())
 
 
+def passages(document: dict) -> list[dict]:
+    """The searchable parts of a document: its PDF pages when ingested, otherwise the whole text."""
+    pages = document.get("pages")
+    if pages:
+        return pages
+    return [{"page": None, "text": document["text"], "search_text": document.get("search_text") or document["text"].lower()}]
+
+
+def _passage_key(question_terms: set[str], passage: dict) -> tuple[float, int]:
+    text_lower = passage.get("search_text") or passage["text"].lower()
+    value = _score_terms(question_terms, text_lower)
+    occurrences = sum(text_lower.count(term) for term in question_terms) if value > 0 else 0
+    return value, occurrences
+
+
+def best_passage(question: str, document: dict) -> tuple[dict, float]:
+    """The passage (page) that best matches the question, with its score."""
+    question_terms = terms(question)
+    best = max(passages(document), key=lambda passage: _passage_key(question_terms, passage))
+    return best, _passage_key(question_terms, best)[0]
+
+
 def rank(question: str, documents: list[dict], limit: int | None = None) -> list[tuple[dict, float]]:
     """Return (document, score) pairs with a positive score, best first.
 
-    Ties are broken by how often the question terms occur, so a document that is about the
-    topic ranks above one that only mentions it once.
+    A document scores as its best passage (page). Ties are broken by how often the question
+    terms occur, so a document that is about the topic ranks above one that only mentions it once.
     """
     question_terms = terms(question)
     scored = []
     for document in documents:
-        text_lower = document.get("search_text") or document["text"].lower()
-        value = _score_terms(question_terms, text_lower)
+        value, occurrences = max(_passage_key(question_terms, passage) for passage in passages(document))
         if value > 0:
-            occurrences = sum(text_lower.count(term) for term in question_terms)
             scored.append((document, value, occurrences))
     scored.sort(key=lambda item: (item[1], item[2]), reverse=True)
     ranked = [(document, value) for document, value, _ in scored]
