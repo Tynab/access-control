@@ -22,15 +22,22 @@ def score(question: str, text: str) -> float:
 
 
 def rank(question: str, documents: list[dict], limit: int | None = None) -> list[tuple[dict, float]]:
-    """Return (document, score) pairs with a positive score, best first."""
+    """Return (document, score) pairs with a positive score, best first.
+
+    Ties are broken by how often the question terms occur, so a document that is about the
+    topic ranks above one that only mentions it once.
+    """
     question_terms = terms(question)
     scored = []
     for document in documents:
-        value = _score_terms(question_terms, document.get("search_text") or document["text"].lower())
+        text_lower = document.get("search_text") or document["text"].lower()
+        value = _score_terms(question_terms, text_lower)
         if value > 0:
-            scored.append((document, value))
-    scored.sort(key=lambda pair: pair[1], reverse=True)
-    return scored if limit is None else scored[:limit]
+            occurrences = sum(text_lower.count(term) for term in question_terms)
+            scored.append((document, value, occurrences))
+    scored.sort(key=lambda item: (item[1], item[2]), reverse=True)
+    ranked = [(document, value) for document, value, _ in scored]
+    return ranked if limit is None else ranked[:limit]
 
 
 def excerpt(text: str, length: int = 360) -> str:

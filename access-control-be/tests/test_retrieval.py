@@ -18,6 +18,11 @@ def test_rank_orders_by_score_and_drops_misses():
     assert all(value > 0 for _, value in ranked)
 
 
+def test_ties_prefer_the_document_about_the_topic():
+    ranked = rank("Hệ số thưởng Finance là bao nhiêu?", [d for d in DOCUMENTS if d["tenant_id"] == "nova"])
+    assert ranked[0][0]["document_id"] == "nova_finance_bonus_plan"
+
+
 def test_excerpt_truncates():
     assert excerpt("a  b", 10) == "a b"
     assert excerpt("x" * 20, 5) == "xxxxx..."
