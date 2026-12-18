@@ -1,0 +1,8 @@
+[
+  {"user_id": "an.finance", "display_name": "Nguyễn Văn An", "tenant_id": "nova", "department": "finance", "roles": ["employee"]},
+  {"user_id": "mai.finance.manager", "display_name": "Trần Thị Mai", "tenant_id": "nova", "department": "finance", "roles": ["employee", "finance_manager"]},
+  {"user_id": "lan.hr", "display_name": "Lê Thị Lan", "tenant_id": "nova", "department": "hr", "roles": ["employee"]},
+  {"user_id": "binh.hr.manager", "display_name": "Phạm Văn Bình", "tenant_id": "nova", "department": "hr", "roles": ["employee", "hr_manager"]},
+  {"user_id": "tuan.nova.admin", "display_name": "Võ Minh Tuấn", "tenant_id": "nova", "department": "it", "roles": ["employee", "tenant_admin"]},
+  {"user_id": "hoa.orion.finance", "display_name": "Đỗ Thị Hoa", "tenant_id": "orion", "department": "finance", "roles": ["employee", "finance_manager"]}
+]

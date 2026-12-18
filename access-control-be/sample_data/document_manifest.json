@@ -1,0 +1,9 @@
+[
+  {"document_id": "nova_company_handbook", "path": "documents/nova_company_handbook.md", "tenant_id": "nova", "department": "all", "classification": "public", "allowed_roles": [], "allowed_users": []},
+  {"document_id": "nova_finance_expense_policy", "path": "documents/nova_finance_expense_policy.md", "tenant_id": "nova", "department": "finance", "classification": "internal", "allowed_roles": [], "allowed_users": []},
+  {"document_id": "nova_finance_bonus_plan", "path": "documents/nova_finance_bonus_plan.md", "tenant_id": "nova", "department": "finance", "classification": "confidential", "allowed_roles": ["finance_manager"], "allowed_users": []},
+  {"document_id": "nova_hr_leave_policy", "path": "documents/nova_hr_leave_policy.md", "tenant_id": "nova", "department": "hr", "classification": "internal", "allowed_roles": [], "allowed_users": []},
+  {"document_id": "nova_hr_salary_bands", "path": "documents/nova_hr_salary_bands.md", "tenant_id": "nova", "department": "hr", "classification": "restricted", "allowed_roles": ["hr_manager"], "allowed_users": ["mai.finance.manager"]},
+  {"document_id": "orion_company_handbook", "path": "documents/orion_company_handbook.md", "tenant_id": "orion", "department": "all", "classification": "public", "allowed_roles": [], "allowed_users": []},
+  {"document_id": "orion_finance_bonus_plan", "path": "documents/orion_finance_bonus_plan.md", "tenant_id": "orion", "department": "finance", "classification": "confidential", "allowed_roles": ["finance_manager"], "allowed_users": []}
+]

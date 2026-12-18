@@ -1,0 +1,33 @@
+# Local stack: PostgreSQL + API. Run the frontend separately with `npm run dev` (see README).
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: rag_local_only
+      POSTGRES_DB: rag_security
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag -d rag_security"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./access-control-be
+    environment:
+      DATABASE_URL: postgresql+psycopg://rag:rag_local_only@db:5432/rag_security
+      JWT_SECRET: ${JWT_SECRET:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      DEMO_LOGIN_ENABLED: ${DEMO_LOGIN_ENABLED:-true}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
